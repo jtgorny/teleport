@@ -230,6 +230,8 @@ func makeClientOptionsFromDatabaseURI(uri string) (*options.ClientOptions, error
 	} else {
 		clientCfg.Hosts = []string{uri}
 	}
+	dialer := common.WithIPv4Fallback((&net.Dialer{}).DialContext)
+	clientCfg.SetDialer(common.DialContextFuncAdapter{Dial: dialer})
 	if err := clientCfg.Validate(); err != nil {
 		return nil, trace.Wrap(err)
 	}

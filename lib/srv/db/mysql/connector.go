@@ -163,6 +163,7 @@ func (c *connector) connect(
 		var nd net.Dialer
 		dialer = nd.DialContext
 	}
+	dialer = common.WithIPv4Fallback(dialer)
 
 	c.log.DebugContext(ctx, "Connecting to database")
 	// TODO(r0mant): Set CLIENT_INTERACTIVE flag on the client?

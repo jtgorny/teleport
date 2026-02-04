@@ -241,6 +241,12 @@ Note that IAM changes may take a few minutes to propagate.`, err, c.databaseUser
 		}
 		config.User = discoverycommon.MakeAzureDatabaseLoginUsername(c.database, config.User)
 	}
+
+	if config.DialFunc == nil {
+		config.DialFunc = (&net.Dialer{}).DialContext
+	}
+	config.DialFunc = common.WithIPv4Fallback(config.DialFunc)
+
 	return config, nil
 }
 

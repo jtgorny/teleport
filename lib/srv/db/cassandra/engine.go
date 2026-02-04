@@ -290,7 +290,8 @@ func (e *Engine) connect(ctx context.Context, sessionCtx *common.Session) (*prot
 		return nil, trace.Wrap(err)
 	}
 	tlsDialer := tls.Dialer{Config: config}
-	serverConn, err := tlsDialer.DialContext(ctx, "tcp", getEndpoint(sessionCtx.Database))
+	dial := common.WithIPv4Fallback(tlsDialer.DialContext)
+	serverConn, err := dial(ctx, "tcp", getEndpoint(sessionCtx.Database))
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
