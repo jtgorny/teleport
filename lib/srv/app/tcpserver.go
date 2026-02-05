@@ -26,6 +26,7 @@ import (
 
 	"github.com/gravitational/trace"
 
+	apiclient "github.com/gravitational/teleport/api/client"
 	apidefaults "github.com/gravitational/teleport/api/defaults"
 	apitypes "github.com/gravitational/teleport/api/types"
 	apievents "github.com/gravitational/teleport/api/types/events"
@@ -39,6 +40,7 @@ type tcpServer struct {
 	emitter apievents.Emitter
 	hostID  string
 	log     *slog.Logger
+	ipMode  string
 }
 
 // handleConnection handles connection from a TCP application.
@@ -51,9 +53,9 @@ func (s *tcpServer) handleConnection(ctx context.Context, clientConn net.Conn, i
 		return trace.BadParameter(`unexpected app %q address network, expected "tcp": %+v`, app.GetName(), uriAddr)
 	}
 
-	dialer := net.Dialer{
+	dialer := apiclient.WrapIPMode(&net.Dialer{
 		Timeout: apidefaults.DefaultIOTimeout,
-	}
+	}, s.ipMode)
 	dialTarget, err := pickDialTarget(app, uriAddr, identity.RouteToApp.TargetPort)
 	if err != nil {
 		return trace.Wrap(err)

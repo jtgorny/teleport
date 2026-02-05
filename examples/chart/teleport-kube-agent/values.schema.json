@@ -4,6 +4,7 @@
     "required": [
         "proxyAddr",
         "relayAddr",
+        "ipMode",
         "roles",
         "joinParams",
         "kubeClusterName",
@@ -55,6 +56,12 @@
             "$id": "#/properties/relayAddr",
             "type": "string",
             "default": ""
+        },
+        "ipMode": {
+            "$id": "#/properties/ipMode",
+            "type": "string",
+            "enum": ["auto", "ipv4", "ipv6"],
+            "default": "auto"
         },
         "roles": {
             "$id": "#/properties/roles",

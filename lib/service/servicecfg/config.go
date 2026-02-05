@@ -39,6 +39,7 @@ import (
 
 	"github.com/gravitational/teleport"
 	"github.com/gravitational/teleport/api/breaker"
+	apidefaults "github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/lib/auth/state"
 	"github.com/gravitational/teleport/lib/backend"
@@ -77,6 +78,9 @@ type Config struct {
 	// RelayServer is the optional address of the relay server that this agent
 	// should be opening tunnels to for supported services.
 	RelayServer string
+
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
 
 	// Identities is an optional list of pre-generated key pairs
 	// for teleport roles, this is helpful when server is preconfigured
@@ -686,6 +690,9 @@ func ApplyDefaults(cfg *Config) {
 	cfg.Ciphers = sc.Ciphers
 	cfg.KEXAlgorithms = kex
 	cfg.MACAlgorithms = macs
+	if cfg.IPMode == "" {
+		cfg.IPMode = apidefaults.IPModeAuto
+	}
 
 	// Auth service defaults.
 	cfg.Auth.Enabled = true
@@ -792,6 +799,10 @@ func ValidateConfig(cfg *Config) error {
 
 	if cfg.DataDir == "" {
 		return trace.BadParameter("config: please supply data directory")
+	}
+	if !apidefaults.IsValidIPMode(cfg.IPMode) {
+		return trace.BadParameter("config: invalid ip_mode %q, supported values are %q, %q, %q",
+			cfg.IPMode, apidefaults.IPModeAuto, apidefaults.IPModeIPv4, apidefaults.IPModeIPv6)
 	}
 
 	if cfg.Auth.Enabled {

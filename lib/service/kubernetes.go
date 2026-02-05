@@ -141,6 +141,7 @@ func (process *TeleportProcess) initKubernetesService(logger *slog.Logger, conn 
 				Cluster:                  teleportClusterName,
 				Server:                   shtl,
 				FIPS:                     process.Config.FIPS,
+				IPMode:                   process.Config.IPMode,
 				ConnectedProxyGetter:     proxyGetter,
 				StaleConnTimeoutDisabled: reversetunnel.IsAgentStaleConnTimeoutDisabledByEnv(),
 			})

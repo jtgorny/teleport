@@ -51,6 +51,8 @@ type directDial struct {
 	// proxyHeaderGetter is used if present to get signed PROXY headers to propagate client's IP.
 	// Used by proxy's web server to make calls on behalf of connected clients.
 	proxyHeaderGetter apiclient.PROXYHeaderGetter
+	// ipMode controls IP family selection for outbound dialing.
+	ipMode string
 }
 
 // Dial returns traced SSH client connection
@@ -68,13 +70,15 @@ func (d directDial) Dial(ctx context.Context, network string, addr string, confi
 // DialTimeout acts like Dial but takes a timeout.
 func (d directDial) DialTimeout(ctx context.Context, network, address string, timeout time.Duration) (net.Conn, error) {
 	if d.alpnDialer != nil {
-		conn, err := d.alpnDialer.DialContext(ctx, network, address)
+		dialer := apiclient.WrapIPMode(d.alpnDialer, d.ipMode)
+		conn, err := dialer.DialContext(ctx, network, address)
 		return conn, trace.Wrap(err)
 	}
 
 	dialer := apiclient.NewPROXYHeaderDialer(&net.Dialer{
 		Timeout: timeout,
 	}, d.proxyHeaderGetter)
+	dialer = apiclient.WrapIPMode(dialer, d.ipMode)
 
 	conn, err := dialer.DialContext(ctx, network, address)
 	return conn, trace.Wrap(err)
@@ -90,6 +94,8 @@ type proxyDial struct {
 	proxyHeaderGetter apiclient.PROXYHeaderGetter
 	// alpnDialer is the dialer used for TLS routing.
 	alpnDialer apiclient.ContextDialer
+	// ipMode controls IP family selection for outbound dialing.
+	ipMode string
 }
 
 // DialTimeout acts like Dial but takes a timeout.
@@ -103,12 +109,14 @@ func (d proxyDial) DialTimeout(ctx context.Context, network, address string, tim
 
 	// ALPN dialer handles proxy URL internally.
 	if d.alpnDialer != nil {
-		tlsConn, err := d.alpnDialer.DialContext(ctx, network, address)
+		dialer := apiclient.WrapIPMode(d.alpnDialer, d.ipMode)
+		tlsConn, err := dialer.DialContext(ctx, network, address)
 		return tlsConn, trace.Wrap(err)
 	}
 
 	conn, err := apiclient.DialProxy(ctx, d.proxyURL, address, apiclient.WithInsecureSkipVerify(d.insecure),
-		apiclient.WithPROXYHeaderGetter(d.proxyHeaderGetter))
+		apiclient.WithPROXYHeaderGetter(d.proxyHeaderGetter),
+		apiclient.WithIPMode(d.ipMode))
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
@@ -139,6 +147,8 @@ type dialerOptions struct {
 	alpnDialer apiclient.ContextDialer
 
 	proxyHeaderGetter apiclient.PROXYHeaderGetter
+	// ipMode controls IP family selection for outbound dialing.
+	ipMode string
 }
 
 // DialerOptionFunc allows setting options as functional arguments to DialerFromEnvironment
@@ -165,6 +175,13 @@ func WithPROXYHeaderGetter(proxyHeaderGetter apiclient.PROXYHeaderGetter) Dialer
 	}
 }
 
+// WithIPMode specifies the IP mode to use for outbound dialing.
+func WithIPMode(ipMode string) DialerOptionFunc {
+	return func(options *dialerOptions) {
+		options.ipMode = ipMode
+	}
+}
+
 // DialerFromEnvironment returns a Dial function. If the https_proxy or http_proxy
 // environment variable are set, it returns a function that will dial through
 // said proxy server. If neither variable is set, it will connect to the SSH
@@ -185,6 +202,7 @@ func DialerFromEnvironment(addr string, opts ...DialerOptionFunc) Dialer {
 		return directDial{
 			alpnDialer:        options.alpnDialer,
 			proxyHeaderGetter: options.proxyHeaderGetter,
+			ipMode:            options.ipMode,
 		}
 	}
 	log.DebugContext(context.Background(), "Found proxy in environment, returning proxy dialer",
@@ -195,6 +213,7 @@ func DialerFromEnvironment(addr string, opts ...DialerOptionFunc) Dialer {
 		insecure:          options.insecureSkipTLSVerify,
 		alpnDialer:        options.alpnDialer,
 		proxyHeaderGetter: options.proxyHeaderGetter,
+		ipMode:            options.ipMode,
 	}
 }
 

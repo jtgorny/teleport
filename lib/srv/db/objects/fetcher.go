@@ -42,6 +42,8 @@ type ObjectFetcherConfig struct {
 	Auth        common.Auth
 	GCPClients  gcp.Clients
 	Log         *slog.Logger
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
 }
 
 // ObjectFetcher defines an interface for retrieving database objects.

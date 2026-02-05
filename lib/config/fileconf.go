@@ -614,6 +614,7 @@ type Global struct {
 	AuthServer  string `yaml:"auth_server,omitempty"`
 	ProxyServer string `yaml:"proxy_server,omitempty"`
 	RelayServer string `yaml:"relay_server,omitempty"`
+	IPMode      string `yaml:"ip_mode,omitempty"`
 
 	Limits      ConnectionLimits `yaml:"connection_limits,omitempty"`
 	Logger      Log              `yaml:"log,omitempty"`

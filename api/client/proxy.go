@@ -59,6 +59,7 @@ func DialProxy(ctx context.Context, proxyURL *url.URL, addr string, opts ...Dial
 	if cfg.proxyHeaderGetter != nil {
 		dialer = NewPROXYHeaderDialer(dialer, cfg.proxyHeaderGetter)
 	}
+	dialer = WrapIPMode(dialer, cfg.ipMode)
 
 	return DialProxyWithDialer(ctx, proxyURL, addr, dialer, opts...)
 }
@@ -80,6 +81,7 @@ func DialProxyWithDialer(
 	for _, opt := range opts {
 		opt(&cfg)
 	}
+	dialer = WrapIPMode(dialer, cfg.ipMode)
 
 	switch proxyURL.Scheme {
 	case "http", "https":

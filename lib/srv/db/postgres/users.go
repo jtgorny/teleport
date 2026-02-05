@@ -209,6 +209,7 @@ func (e *Engine) applyPermissions(ctx context.Context, sessionCtx *common.Sessio
 		Auth:        e.Auth,
 		GCPClients:  e.GCPClients,
 		Log:         e.Log,
+		IPMode:      e.IPMode,
 	})
 	if err != nil {
 		return trace.Wrap(err)

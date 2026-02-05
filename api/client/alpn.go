@@ -47,6 +47,8 @@ type ALPNDialerConfig struct {
 	KeepAlivePeriod time.Duration
 	// DialTimeout defines how long to attempt dialing before timing out.
 	DialTimeout time.Duration
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
 	// TLSConfig is the TLS config used for the TLS connection.
 	TLSConfig *tls.Config
 	// ALPNConnUpgradeRequired specifies if ALPN connection upgrade is required.
@@ -135,6 +137,7 @@ func (d *ALPNDialer) DialContext(ctx context.Context, network, addr string) (net
 		WithALPNConnUpgrade(d.cfg.ALPNConnUpgradeRequired),
 		WithALPNConnUpgradePing(shouldALPNConnUpgradeWithPing(tlsConfig)),
 		WithPROXYHeaderGetter(d.cfg.PROXYHeaderGetter),
+		WithIPMode(d.cfg.IPMode),
 	)
 
 	conn, err := dialer.DialContext(ctx, network, addr)

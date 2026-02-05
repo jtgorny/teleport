@@ -27,6 +27,7 @@ import (
 	"github.com/jonboulle/clockwork"
 
 	"github.com/gravitational/teleport"
+	apidefaults "github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/lib/auth/authclient"
 	"github.com/gravitational/teleport/lib/cloud/awsconfig"
@@ -114,6 +115,8 @@ type EngineConfig struct {
 	Clock clockwork.Clock
 	// Log is used for logging.
 	Log *slog.Logger
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
 	// Users handles database users.
 	Users Users
 	// GetUserProvisioner is automatic database users creation handler.
@@ -150,6 +153,13 @@ func (c *EngineConfig) CheckAndSetDefaults() error {
 	}
 	if c.Log == nil {
 		c.Log = slog.Default()
+	}
+	if c.IPMode == "" {
+		c.IPMode = apidefaults.IPModeAuto
+	}
+	if !apidefaults.IsValidIPMode(c.IPMode) {
+		return trace.BadParameter("invalid ip_mode %q, supported values are %q, %q, %q",
+			c.IPMode, apidefaults.IPModeAuto, apidefaults.IPModeIPv4, apidefaults.IPModeIPv6)
 	}
 	return nil
 }

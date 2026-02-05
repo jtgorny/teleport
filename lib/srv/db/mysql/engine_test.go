@@ -30,6 +30,7 @@ import (
 	"github.com/gravitational/trace"
 	"github.com/stretchr/testify/require"
 
+	apidefaults "github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/lib/modules"
 	"github.com/gravitational/teleport/lib/utils/log/logtest"
@@ -134,7 +135,7 @@ func TestFetchMySQLVersion(t *testing.T) {
 				Spec: types.DatabaseSpecV3{
 					URI: srvAddr,
 				},
-			})
+			}, apidefaults.IPModeAuto)
 
 			tt.assertFn(t, version, err)
 			require.NoError(t, <-errs)
@@ -181,7 +182,7 @@ func TestFetchMySQLVersionDoesntBlock(t *testing.T) {
 			Spec: types.DatabaseSpecV3{
 				URI: srvAddr,
 			},
-		})
+		}, apidefaults.IPModeAuto)
 
 		fetchVerErrs <- err
 	}()

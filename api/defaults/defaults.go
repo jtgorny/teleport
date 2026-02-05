@@ -18,6 +18,7 @@ limitations under the License.
 package defaults
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -185,6 +186,25 @@ const (
 	// deleted once IsALPNConnUpgradeRequired is improved.
 	TLSRoutingConnUpgradeEnvVar = "TELEPORT_TLS_ROUTING_CONN_UPGRADE"
 )
+
+const (
+	// IPModeAuto selects the default system behavior for IP family selection.
+	IPModeAuto = "auto"
+	// IPModeIPv4 forces IPv4 dialing.
+	IPModeIPv4 = "ipv4"
+	// IPModeIPv6 forces IPv6 dialing.
+	IPModeIPv6 = "ipv6"
+)
+
+// IsValidIPMode returns true if mode is a supported IP mode.
+func IsValidIPMode(mode string) bool {
+	switch strings.ToLower(mode) {
+	case IPModeAuto, IPModeIPv4, IPModeIPv6:
+		return true
+	default:
+		return false
+	}
+}
 
 const (
 	// HealthCheckInterval is the default resource health check interval.

@@ -511,6 +511,7 @@ func (e *Engine) newConnector(sessionCtx *common.Session) *connector {
 		auth:       e.Auth,
 		gcpClients: e.GCPClients,
 		log:        e.Log,
+		ipMode:     e.IPMode,
 
 		certExpiry:    sessionCtx.GetExpiry(),
 		database:      sessionCtx.Database,

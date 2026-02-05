@@ -107,6 +107,9 @@ type ConnectionsHandlerConfig struct {
 	// for this process.
 	CipherSuites []uint16
 
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
+
 	// ServiceComponent is the Teleport Component identifier used for tracing and logging.
 	// Must be one of teleport.Component* values.
 	// Eg, teleport.ComponentApp
@@ -161,6 +164,13 @@ func (c *ConnectionsHandlerConfig) CheckAndSetDefaults() error {
 	}
 	if len(c.CipherSuites) == 0 {
 		return trace.BadParameter("ciphersuites missing")
+	}
+	if c.IPMode == "" {
+		c.IPMode = apidefaults.IPModeAuto
+	}
+	if !apidefaults.IsValidIPMode(c.IPMode) {
+		return trace.BadParameter("invalid ip_mode %q, supported values are %q, %q, %q",
+			c.IPMode, apidefaults.IPModeAuto, apidefaults.IPModeIPv4, apidefaults.IPModeIPv6)
 	}
 	if c.ServiceComponent == "" {
 		return trace.BadParameter("service component missing")
@@ -400,6 +410,7 @@ func (c *ConnectionsHandler) newTCPServer() (*tcpServer, error) {
 		emitter: c.cfg.Emitter,
 		hostID:  c.cfg.HostID,
 		log:     c.log,
+		ipMode:  c.cfg.IPMode,
 	}, nil
 }
 

@@ -158,6 +158,7 @@ func (process *TeleportProcess) initDatabaseService() (retErr error) {
 		GetRotation:          process.GetRotation,
 		Hostname:             process.Config.Hostname,
 		HostID:               conn.HostUUID(),
+		IPMode:               process.Config.IPMode,
 		Databases:            databases,
 		CloudLabels:          process.cloudLabels,
 		ResourceMatchers:     process.Config.Databases.ResourceMatchers,
@@ -193,6 +194,7 @@ func (process *TeleportProcess) initDatabaseService() (retErr error) {
 			AuthMethods:              conn.ClientAuthMethods(),
 			Cluster:                  clusterName,
 			FIPS:                     process.Config.FIPS,
+			IPMode:                   process.Config.IPMode,
 			ConnectedProxyGetter:     proxyGetter,
 			StaleConnTimeoutDisabled: reversetunnel.IsAgentStaleConnTimeoutDisabledByEnv(),
 		})

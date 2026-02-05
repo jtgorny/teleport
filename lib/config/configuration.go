@@ -52,6 +52,7 @@ import (
 	"github.com/gravitational/teleport"
 	"github.com/gravitational/teleport/api/client/webclient"
 	"github.com/gravitational/teleport/api/constants"
+	apidefaults "github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	gcputils "github.com/gravitational/teleport/api/utils/gcp"
 	"github.com/gravitational/teleport/lib"
@@ -600,6 +601,15 @@ func ApplyFileConfig(fc *FileConfig, cfg *servicecfg.Config) error {
 
 	if err := applyAuthOrProxyAddress(fc, cfg); err != nil {
 		return trace.Wrap(err)
+	}
+
+	if fc.IPMode != "" {
+		ipMode := strings.ToLower(strings.TrimSpace(fc.IPMode))
+		if !apidefaults.IsValidIPMode(ipMode) {
+			return trace.BadParameter("invalid ip_mode %q, supported values are %q, %q, %q",
+				fc.IPMode, apidefaults.IPModeAuto, apidefaults.IPModeIPv4, apidefaults.IPModeIPv6)
+		}
+		cfg.IPMode = ipMode
 	}
 
 	if fc.RelayServer != "" {

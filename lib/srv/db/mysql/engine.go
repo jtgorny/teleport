@@ -230,6 +230,7 @@ func (e *Engine) newConnector(sessionCtx *common.Session) (*connector, error) {
 		clock:      e.Clock,
 		gcpClients: e.GCPClients,
 		log:        e.Log,
+		ipMode:     e.IPMode,
 
 		database:     sessionCtx.Database,
 		databaseName: sessionCtx.DatabaseName,
@@ -396,7 +397,7 @@ func (e *Engine) receiveFromServer(serverConn, clientConn net.Conn, serverErrCh 
 
 // FetchMySQLVersion connects to MySQL database and tries to read the handshake packet and return the version.
 // In case of error the message returned by the database is propagated in returned error.
-func FetchMySQLVersion(ctx context.Context, database types.Database) (string, error) {
+func FetchMySQLVersion(ctx context.Context, database types.Database, ipMode string) (string, error) {
 	var dialer client.Dialer
 
 	if database.IsCloudSQL() {
@@ -405,6 +406,7 @@ func FetchMySQLVersion(ctx context.Context, database types.Database) (string, er
 		var nd net.Dialer
 		dialer = nd.DialContext
 	}
+	dialer = wrapDialerWithIPMode(dialer, ipMode)
 
 	return protocol.FetchMySQLVersionInternal(ctx, dialer, database.GetURI())
 }

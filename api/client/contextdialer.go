@@ -22,6 +22,7 @@ import (
 	"crypto/x509"
 	"net"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gravitational/trace"
@@ -30,6 +31,7 @@ import (
 
 	"github.com/gravitational/teleport/api/client/webclient"
 	"github.com/gravitational/teleport/api/constants"
+	"github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/observability/tracing"
 	tracessh "github.com/gravitational/teleport/api/observability/tracing/ssh"
 	"github.com/gravitational/teleport/api/utils"
@@ -38,6 +40,8 @@ import (
 
 type dialConfig struct {
 	tlsConfig *tls.Config
+	// ipMode controls IP family selection for outbound dialing.
+	ipMode string
 	// alpnConnUpgradeRequired specifies if ALPN connection upgrade is
 	// required.
 	alpnConnUpgradeRequired bool
@@ -89,6 +93,13 @@ func WithALPNConnUpgradePing(alpnConnUpgradeWithPing bool) DialOption {
 	}
 }
 
+// WithIPMode specifies the IP mode to use for outbound dialing.
+func WithIPMode(ipMode string) DialOption {
+	return func(cfg *dialProxyConfig) {
+		cfg.ipMode = ipMode
+	}
+}
+
 func withProxyURL(proxyURL *url.URL) DialProxyOption {
 	return func(cfg *dialProxyConfig) {
 		cfg.proxyURLFunc = func(_ string) *url.URL {
@@ -133,6 +144,40 @@ func newDirectDialer(keepAlivePeriod, dialTimeout time.Duration) *net.Dialer {
 		Timeout:   dialTimeout,
 		KeepAlive: keepAlivePeriod,
 	}
+}
+
+// WrapIPMode wraps the provided dialer to force dialing with the selected IP mode.
+func WrapIPMode(dialer ContextDialer, ipMode string) ContextDialer {
+	if dialer == nil {
+		return nil
+	}
+	mode := strings.ToLower(ipMode)
+	if mode == "" || mode == defaults.IPModeAuto {
+		return dialer
+	}
+	return ContextDialerFunc(func(ctx context.Context, network, addr string) (net.Conn, error) {
+		return dialer.DialContext(ctx, networkForIPMode(network, mode), addr)
+	})
+}
+
+func networkForIPMode(network, ipMode string) string {
+	switch strings.ToLower(ipMode) {
+	case defaults.IPModeIPv4:
+		if strings.HasPrefix(network, "tcp") {
+			return "tcp4"
+		}
+		if strings.HasPrefix(network, "udp") {
+			return "udp4"
+		}
+	case defaults.IPModeIPv6:
+		if strings.HasPrefix(network, "tcp") {
+			return "tcp6"
+		}
+		if strings.HasPrefix(network, "udp") {
+			return "udp6"
+		}
+	}
+	return network
 }
 
 func newProxyURLDialer(proxyURL *url.URL, dialer ContextDialer, opts ...DialProxyOption) ContextDialer {
@@ -200,6 +245,7 @@ func NewDialer(ctx context.Context, keepAlivePeriod, dialTimeout time.Duration, 
 		if dialer == nil {
 			dialer = newDirectDialer(keepAlivePeriod, dialTimeout)
 		}
+		dialer = WrapIPMode(dialer, cfg.ipMode)
 
 		// Currently there is no use case where both cfg.proxyHeaderGetter and
 		// cfg.alpnConnUpgradeRequired are set.
@@ -263,7 +309,11 @@ func GRPCContextDialer(dialer ContextDialer) func(context.Context, string) (net.
 
 // newTunnelDialer makes a dialer to connect to an Auth server through the SSH reverse tunnel on the proxy.
 func newTunnelDialer(ssh ssh.ClientConfig, keepAlivePeriod, dialTimeout time.Duration, opts ...DialProxyOption) ContextDialer {
-	dialer := newDirectDialer(keepAlivePeriod, dialTimeout)
+	var cfg dialConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	dialer := WrapIPMode(newDirectDialer(keepAlivePeriod, dialTimeout), cfg.ipMode)
 	return ContextDialerFunc(func(ctx context.Context, network, addr string) (conn net.Conn, err error) {
 		if proxyURL := utils.GetProxyURL(addr); proxyURL != nil {
 			conn, err = DialProxyWithDialer(ctx, proxyURL, addr, dialer, opts...)
@@ -285,7 +335,7 @@ func newTunnelDialer(ssh ssh.ClientConfig, keepAlivePeriod, dialTimeout time.Dur
 
 // newTLSRoutingTunnelDialer makes a reverse tunnel TLS Routing dialer to connect to an Auth server
 // through the SSH reverse tunnel on the proxy.
-func newTLSRoutingTunnelDialer(ssh ssh.ClientConfig, keepAlivePeriod, dialTimeout time.Duration, discoveryAddr string, insecure bool) ContextDialer {
+func newTLSRoutingTunnelDialer(ssh ssh.ClientConfig, keepAlivePeriod, dialTimeout time.Duration, discoveryAddr string, insecure bool, ipMode string) ContextDialer {
 	return ContextDialerFunc(func(ctx context.Context, network, addr string) (conn net.Conn, err error) {
 		resp, err := webclient.Find(&webclient.Config{Context: ctx, ProxyAddr: discoveryAddr, Insecure: insecure})
 		if err != nil {
@@ -301,10 +351,10 @@ func newTLSRoutingTunnelDialer(ssh ssh.ClientConfig, keepAlivePeriod, dialTimeou
 			return nil, trace.Wrap(err)
 		}
 
-		dialer := &net.Dialer{
+		dialer := WrapIPMode(&net.Dialer{
 			Timeout:   dialTimeout,
 			KeepAlive: keepAlivePeriod,
-		}
+		}, ipMode)
 		conn, err = dialer.DialContext(ctx, network, tunnelAddr)
 		if err != nil {
 			return nil, trace.Wrap(err)
@@ -357,6 +407,7 @@ func newTLSRoutingWithConnUpgradeDialer(ssh ssh.ClientConfig, params connectPara
 		conn, err := DialALPN(ctx, params.addr, ALPNDialerConfig{
 			DialTimeout:     params.cfg.DialTimeout,
 			KeepAlivePeriod: params.cfg.KeepAlivePeriod,
+			IPMode:          params.cfg.IPMode,
 			TLSConfig: &tls.Config{
 				NextProtos:         []string{constants.ALPNSNIProtocolReverseTunnel},
 				InsecureSkipVerify: insecure,

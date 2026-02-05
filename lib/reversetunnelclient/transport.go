@@ -29,6 +29,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/gravitational/teleport/api/client"
+	apidefaults "github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/api/utils/sshutils"
 	alpncommon "github.com/gravitational/teleport/lib/srv/alpnproxy/common"
@@ -55,6 +56,8 @@ type TunnelAuthDialerConfig struct {
 	Log *slog.Logger
 	// InsecureSkipTLSVerify is whether to skip certificate validation.
 	InsecureSkipTLSVerify bool
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
 	// GetClusterCAs contains cluster CAs.
 	GetClusterCAs client.GetClusterCAsFunc
 }
@@ -67,6 +70,13 @@ func (c *TunnelAuthDialerConfig) CheckAndSetDefaults() error {
 		return trace.BadParameter("missing cluster CA getter")
 	case c.Log == nil:
 		return trace.BadParameter("missing log")
+	}
+	if c.IPMode == "" {
+		c.IPMode = apidefaults.IPModeAuto
+	}
+	if !apidefaults.IsValidIPMode(c.IPMode) {
+		return trace.BadParameter("invalid ip_mode %q, supported values are %q, %q, %q",
+			c.IPMode, apidefaults.IPModeAuto, apidefaults.IPModeIPv4, apidefaults.IPModeIPv6)
 	}
 	return nil
 }
@@ -82,6 +92,7 @@ func (t *TunnelAuthDialer) DialContext(ctx context.Context, _, _ string) (net.Co
 	// Connect to the reverse tunnel server.
 	opts := []proxy.DialerOptionFunc{
 		proxy.WithInsecureSkipTLSVerify(t.InsecureSkipTLSVerify),
+		proxy.WithIPMode(t.IPMode),
 	}
 
 	addr, mode, err := t.Resolver(ctx)
@@ -103,6 +114,7 @@ func (t *TunnelAuthDialer) DialContext(ctx context.Context, _, _ string) (net.Co
 				InsecureSkipVerify: t.InsecureSkipTLSVerify,
 			},
 			DialTimeout:             t.ClientConfig.Timeout,
+			IPMode:                  t.IPMode,
 			ALPNConnUpgradeRequired: client.IsALPNConnUpgradeRequired(ctx, addr.Addr, t.InsecureSkipTLSVerify),
 			GetClusterCAs:           t.GetClusterCAs,
 		}))

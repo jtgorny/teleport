@@ -31,6 +31,7 @@ import (
 	"github.com/gravitational/trace"
 	"github.com/stretchr/testify/require"
 
+	apidefaults "github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/lib/backend/lite"
 	"github.com/gravitational/teleport/lib/defaults"
@@ -52,6 +53,7 @@ func TestDefaultConfig(t *testing.T) {
 
 	// data dir, hostname and auth server
 	require.Equal(t, config.DataDir, defaults.DataDir)
+	require.Equal(t, apidefaults.IPModeAuto, config.IPMode)
 	if len(config.Hostname) < 2 {
 		t.Fatal("default hostname wasn't properly set")
 	}

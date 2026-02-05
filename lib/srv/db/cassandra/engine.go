@@ -30,6 +30,7 @@ import (
 	"github.com/datastax/go-cassandra-native-protocol/message"
 	"github.com/gravitational/trace"
 
+	apiclient "github.com/gravitational/teleport/api/client"
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/api/types/events"
 	libevents "github.com/gravitational/teleport/lib/events"
@@ -289,7 +290,7 @@ func (e *Engine) connect(ctx context.Context, sessionCtx *common.Session) (*prot
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
-	tlsDialer := tls.Dialer{Config: config}
+	tlsDialer := apiclient.WrapIPMode(&tls.Dialer{Config: config}, e.IPMode)
 	serverConn, err := tlsDialer.DialContext(ctx, "tcp", getEndpoint(sessionCtx.Database))
 	if err != nil {
 		return nil, trace.Wrap(err)

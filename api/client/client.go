@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"net"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -417,6 +418,7 @@ func authConnect(ctx context.Context, params connectParams) (*Client, error) {
 		WithALPNConnUpgrade(params.cfg.ALPNConnUpgradeRequired),
 		WithALPNConnUpgradePing(true), // Use Ping protocol for long-lived connections.
 		WithPROXYHeaderGetter(params.cfg.PROXYHeaderGetter),
+		WithIPMode(params.cfg.IPMode),
 	)
 
 	clt := newClient(params.cfg, dialer, params.tlsConfig)
@@ -431,7 +433,10 @@ func tunnelConnect(ctx context.Context, params connectParams) (*Client, error) {
 	if params.sshConfig == nil {
 		return nil, trace.BadParameter("must provide ssh client config")
 	}
-	dialer := newTunnelDialer(*params.sshConfig, params.cfg.KeepAlivePeriod, params.cfg.DialTimeout, WithInsecureSkipVerify(params.cfg.InsecureAddressDiscovery))
+	dialer := newTunnelDialer(*params.sshConfig, params.cfg.KeepAlivePeriod, params.cfg.DialTimeout,
+		WithInsecureSkipVerify(params.cfg.InsecureAddressDiscovery),
+		WithIPMode(params.cfg.IPMode),
+	)
 	clt := newClient(params.cfg, dialer, params.tlsConfig)
 	if err := clt.dialGRPC(ctx, params.addr); err != nil {
 		return nil, trace.Wrap(err, "failed to connect to addr %v as a reverse tunnel proxy", params.addr)
@@ -454,6 +459,7 @@ func proxyConnect(ctx context.Context, params connectParams) (*Client, error) {
 		params.addr,
 		params.cfg.InsecureAddressDiscovery,
 		WithInsecureSkipVerify(params.cfg.InsecureAddressDiscovery),
+		WithIPMode(params.cfg.IPMode),
 	)
 	clt := newClient(params.cfg, dialer, params.tlsConfig)
 	if err := clt.dialGRPC(ctx, params.addr); err != nil {
@@ -467,7 +473,7 @@ func tlsRoutingConnect(ctx context.Context, params connectParams) (*Client, erro
 	if params.sshConfig == nil {
 		return nil, trace.BadParameter("must provide ssh client config")
 	}
-	dialer := newTLSRoutingTunnelDialer(*params.sshConfig, params.cfg.KeepAlivePeriod, params.cfg.DialTimeout, params.addr, params.cfg.InsecureAddressDiscovery)
+	dialer := newTLSRoutingTunnelDialer(*params.sshConfig, params.cfg.KeepAlivePeriod, params.cfg.DialTimeout, params.addr, params.cfg.InsecureAddressDiscovery, params.cfg.IPMode)
 	clt := newClient(params.cfg, dialer, params.tlsConfig)
 	if err := clt.dialGRPC(ctx, params.addr); err != nil {
 		return nil, trace.Wrap(err, "failed to connect to addr %v with TLS Routing dialer", params.addr)
@@ -637,6 +643,8 @@ type Config struct {
 	DialInBackground bool
 	// DialTimeout defines how long to attempt dialing before timing out.
 	DialTimeout time.Duration
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
 	// KeepAlivePeriod defines period between keep alives.
 	KeepAlivePeriod time.Duration
 	// KeepAliveCount specifies the amount of missed keep alives
@@ -689,6 +697,15 @@ func (c *Config) CheckAndSetDefaults() error {
 	}
 	if c.DialTimeout == 0 {
 		c.DialTimeout = defaults.DefaultIOTimeout
+	}
+	if c.IPMode == "" {
+		c.IPMode = defaults.IPModeAuto
+	} else {
+		c.IPMode = strings.ToLower(c.IPMode)
+	}
+	if !defaults.IsValidIPMode(c.IPMode) {
+		return trace.BadParameter("invalid ip_mode %q, supported values are %q, %q, %q",
+			c.IPMode, defaults.IPModeAuto, defaults.IPModeIPv4, defaults.IPModeIPv6)
 	}
 	if c.CircuitBreakerConfig.Trip == nil || c.CircuitBreakerConfig.IsSuccessful == nil {
 		c.CircuitBreakerConfig = breaker.DefaultBreakerConfig(clockwork.NewRealClock())

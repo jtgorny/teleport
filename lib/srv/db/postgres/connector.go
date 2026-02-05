@@ -34,6 +34,7 @@ import (
 	"github.com/jackc/pgproto3/v2"
 	"github.com/jackc/pgx/v4"
 
+	apiclient "github.com/gravitational/teleport/api/client"
 	"github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	gcputils "github.com/gravitational/teleport/api/utils/gcp"
@@ -47,6 +48,7 @@ type connector struct {
 	auth       common.Auth
 	gcpClients gcp.Clients
 	log        *slog.Logger
+	ipMode     string
 
 	certExpiry    time.Time
 	database      types.Database
@@ -195,7 +197,7 @@ func (c *connector) getConnectConfig(ctx context.Context) (*pgconn.Config, error
 		// remove TLS config from pg client config; DialFunc will handle TLS on its own.
 		config.TLSConfig = nil
 		config.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			conn, err := net.DialTimeout(network, addr, defaults.DefaultIOTimeout)
+			conn, err := c.dialContext(ctx, network, addr)
 			if err != nil {
 				return nil, trace.Wrap(err)
 			}
@@ -241,7 +243,17 @@ Note that IAM changes may take a few minutes to propagate.`, err, c.databaseUser
 		}
 		config.User = discoverycommon.MakeAzureDatabaseLoginUsername(c.database, config.User)
 	}
+
+	if config.DialFunc == nil {
+		config.DialFunc = c.dialContext
+	}
+
 	return config, nil
+}
+
+func (c *connector) dialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	dialer := apiclient.WrapIPMode(&net.Dialer{Timeout: defaults.DefaultIOTimeout}, c.ipMode)
+	return dialer.DialContext(ctx, network, addr)
 }
 
 // pgxConnect connects to the database using pgx driver which is higher-level
@@ -272,8 +284,7 @@ func (c *connector) sendCancelRequest(ctx context.Context, cancelReq *pgproto3.C
 	// allow config.DialFunc override from config
 	dialFunc := config.DialFunc
 	if dialFunc == nil {
-		dialer := net.Dialer{Timeout: defaults.DefaultIOTimeout}
-		dialFunc = dialer.DialContext
+		dialFunc = c.dialContext
 	}
 
 	c.log.DebugContext(ctx, "Dialing database to cancel request", "address", address)

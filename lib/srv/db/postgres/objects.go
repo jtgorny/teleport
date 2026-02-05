@@ -122,6 +122,7 @@ func (f *objectFetcher) connectAsAdmin(ctx context.Context, databaseName string)
 		auth:       f.cfg.Auth,
 		gcpClients: f.cfg.GCPClients,
 		log:        f.cfg.Log,
+		ipMode:     f.cfg.IPMode,
 
 		certExpiry:   time.Now().Add(time.Hour),
 		database:     f.db,

@@ -42,6 +42,13 @@ proxyAddr: ""
 # Kubernetes service.
 relayAddr: ""
 
+# ipMode(string) -- controls which IP family is used for outbound dialing.
+# Possible values are:
+# - auto (default/current behavior)
+# - ipv4 (force IPv4 dialing)
+# - ipv6 (force IPv6 dialing)
+ipMode: "auto"
+
 # enterprise(bool) -- controls if the `teleport-kube-agent` chart should deploy
 # the OSS version or the enterprise version of the container image.
 # This must be set to `true` when connecting to Teleport Cloud or self-hosted

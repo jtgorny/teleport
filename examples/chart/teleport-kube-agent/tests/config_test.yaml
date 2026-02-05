@@ -22,6 +22,36 @@ tests:
           of: ConfigMap
       - matchSnapshot: {}
 
+  - it: matches snapshot for ip-mode-auto.yaml
+    values:
+      - ../.lint/ip-mode-auto.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - matchSnapshot: {}
+
+  - it: matches snapshot for ip-mode-ipv4.yaml
+    values:
+      - ../.lint/ip-mode-ipv4.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - matchSnapshot: {}
+
+  - it: matches snapshot for ip-mode-ipv6.yaml
+    values:
+      - ../.lint/ip-mode-ipv6.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - matchSnapshot: {}
+
   - it: matches snapshot and tests for extra-labels.yaml
     values:
       - ../.lint/extra-labels.yaml

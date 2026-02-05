@@ -18,6 +18,9 @@ teleport:
   {{- with .Values.relayAddr }}
   relay_server: {{ . | quote }}
   {{- end }}
+  {{- if and .Values.ipMode (ne (lower .Values.ipMode) "auto") }}
+  ip_mode: {{ .Values.ipMode | lower | quote }}
+  {{- end }}
   {{- if .Values.caPin }}
   ca_pin: {{- toYaml .Values.caPin | nindent 4 }}
   {{- end }}

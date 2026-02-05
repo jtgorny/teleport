@@ -139,6 +139,8 @@ type Config struct {
 	Hostname string
 	// HostID is the id of the host where this database server is running.
 	HostID string
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
 	// ResourceMatchers is a list of database resource matchers.
 	ResourceMatchers []services.ResourceMatcher
 	// AWSMatchers is a list of AWS databases matchers.
@@ -263,6 +265,13 @@ func (c *Config) CheckAndSetDefaults(ctx context.Context) (err error) {
 	if c.HostID == "" {
 		return trace.BadParameter("missing HostID")
 	}
+	if c.IPMode == "" {
+		c.IPMode = apidefaults.IPModeAuto
+	}
+	if !apidefaults.IsValidIPMode(c.IPMode) {
+		return trace.BadParameter("invalid ip_mode %q, supported values are %q, %q, %q",
+			c.IPMode, apidefaults.IPModeAuto, apidefaults.IPModeIPv4, apidefaults.IPModeIPv6)
+	}
 	if c.TLSConfig == nil {
 		return trace.BadParameter("missing TLSConfig")
 	}
@@ -328,6 +337,7 @@ func (c *Config) CheckAndSetDefaults(ctx context.Context) (err error) {
 			ImportRules:          c.AuthClient,
 			Auth:                 c.Auth,
 			GCPClients:           c.GCPClients,
+			IPMode:               c.IPMode,
 		})
 		if err != nil {
 			return trace.Wrap(err)
@@ -541,7 +551,7 @@ func (s *Server) startDatabase(ctx context.Context, database types.Database) err
 	if err := s.startDynamicLabels(ctx, database); err != nil {
 		return trace.Wrap(err)
 	}
-	if err := fetchMySQLVersion(ctx, database); err != nil {
+	if err := fetchMySQLVersion(ctx, database, s.cfg.IPMode); err != nil {
 		// Log, but do not fail. We will fetch the version later.
 		s.log.WarnContext(ctx, "Failed to fetch the MySQL version.", "db", database.GetName(), "error", err)
 	}
@@ -1329,6 +1339,7 @@ func (s *Server) createEngine(sessionCtx *common.Session, audit common.Audit) (c
 		Context:           s.connContext,
 		Clock:             s.cfg.Clock,
 		Log:               sessionCtx.Log,
+		IPMode:            s.cfg.IPMode,
 		Users:             s.cfg.CloudUsers,
 		GetUserProvisioner: func(aub common.AutoUsers) *common.UserProvisioner {
 			return &common.UserProvisioner{
@@ -1400,7 +1411,7 @@ func (s *Server) authorize(ctx context.Context, clientIP net.Addr) (*common.Sess
 
 // fetchMySQLVersion tries to connect to MySQL instance, read initial handshake package and extract
 // the server version.
-func fetchMySQLVersion(ctx context.Context, database types.Database) error {
+func fetchMySQLVersion(ctx context.Context, database types.Database, ipMode string) error {
 	if database.GetProtocol() != defaults.ProtocolMySQL || database.GetMySQLServerVersion() != "" {
 		return nil
 	}
@@ -1417,7 +1428,7 @@ func fetchMySQLVersion(ctx context.Context, database types.Database) error {
 	ctx, cancel := context.WithTimeout(ctx, 7*time.Second)
 	defer cancel()
 
-	version, err := mysql.FetchMySQLVersion(ctx, database)
+	version, err := mysql.FetchMySQLVersion(ctx, database, ipMode)
 	if err != nil {
 		return trace.Wrap(err)
 	}

@@ -28,6 +28,7 @@ import (
 
 	"github.com/gravitational/teleport"
 	"github.com/gravitational/teleport/api/client/databaseobject"
+	apidefaults "github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/lib/cloud/gcp"
 	"github.com/gravitational/teleport/lib/srv/db/common"
@@ -43,6 +44,8 @@ type Config struct {
 	ImportRules          ImportRulesReader
 	Auth                 common.Auth
 	GCPClients           gcp.Clients
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
 
 	// ScanInterval specifies how often the database is scanned.
 	// A higher ScanInterval reduces the load on the database and database agent,
@@ -134,6 +137,13 @@ func (c *Config) CheckAndSetDefaults(ctx context.Context) error {
 	}
 	if c.RefreshThreshold == 0 {
 		c.RefreshThreshold = time.Minute * 45
+	}
+	if c.IPMode == "" {
+		c.IPMode = apidefaults.IPModeAuto
+	}
+	if !apidefaults.IsValidIPMode(c.IPMode) {
+		return trace.BadParameter("invalid ip_mode %q, supported values are %q, %q, %q",
+			c.IPMode, apidefaults.IPModeAuto, apidefaults.IPModeIPv4, apidefaults.IPModeIPv6)
 	}
 
 	c.loadEnvVarOverrides(ctx)

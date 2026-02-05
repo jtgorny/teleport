@@ -33,6 +33,8 @@ import (
 	"github.com/jonboulle/clockwork"
 	"golang.org/x/time/rate"
 
+	apiclient "github.com/gravitational/teleport/api/client"
+	apidefaults "github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/lib/auth/authclient"
 	"github.com/gravitational/teleport/lib/srv/db/common"
@@ -65,6 +67,7 @@ type connectorConfig struct {
 	clock      clockwork.Clock
 	gcpClients gcpClients
 	log        *slog.Logger
+	ipMode     string
 
 	database     types.Database
 	databaseName string
@@ -93,6 +96,13 @@ func (cfg *connectorConfig) checkAndSetDefaults() error {
 	}
 	if cfg.log == nil {
 		cfg.log = slog.Default()
+	}
+	if cfg.ipMode == "" {
+		cfg.ipMode = apidefaults.IPModeAuto
+	}
+	if !apidefaults.IsValidIPMode(cfg.ipMode) {
+		return trace.BadParameter("invalid ip_mode %q, supported values are %q, %q, %q",
+			cfg.ipMode, apidefaults.IPModeAuto, apidefaults.IPModeIPv4, apidefaults.IPModeIPv6)
 	}
 	return nil
 }
@@ -163,6 +173,7 @@ func (c *connector) connect(
 		var nd net.Dialer
 		dialer = nd.DialContext
 	}
+	dialer = wrapDialerWithIPMode(dialer, c.ipMode)
 
 	c.log.DebugContext(ctx, "Connecting to database")
 	// TODO(r0mant): Set CLIENT_INTERACTIVE flag on the client?
@@ -226,6 +237,13 @@ func updateServerVersion(
 		"version", serverVersion,
 	)
 	return trace.Wrap(updateProxiedDatabase(db.GetName(), doUpdate))
+}
+
+func wrapDialerWithIPMode(dialer client.Dialer, ipMode string) client.Dialer {
+	wrapped := apiclient.WrapIPMode(apiclient.ContextDialerFunc(dialer), ipMode)
+	return func(ctx context.Context, network, address string) (net.Conn, error) {
+		return wrapped.DialContext(ctx, network, address)
+	}
 }
 
 func newRecorderConn(conn net.Conn) *recorderConn {

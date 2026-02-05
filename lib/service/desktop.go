@@ -126,6 +126,7 @@ func (process *TeleportProcess) initWindowsDesktopServiceRegistered(logger *slog
 				Cluster:                  conn.ClusterName(),
 				Server:                   shtl,
 				FIPS:                     process.Config.FIPS,
+				IPMode:                   process.Config.IPMode,
 				ConnectedProxyGetter:     proxyGetter,
 				StaleConnTimeoutDisabled: reversetunnel.IsAgentStaleConnTimeoutDisabledByEnv(),
 			})

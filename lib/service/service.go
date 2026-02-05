@@ -3672,6 +3672,7 @@ func (process *TeleportProcess) initSSH() error {
 					Cluster:                  conn.ClusterName(),
 					Server:                   serverHandler,
 					FIPS:                     process.Config.FIPS,
+					IPMode:                   process.Config.IPMode,
 					ConnectedProxyGetter:     proxyGetter,
 					StaleConnTimeoutDisabled: reversetunnel.IsAgentStaleConnTimeoutDisabledByEnv(),
 				})
@@ -5378,6 +5379,7 @@ func (process *TeleportProcess) initProxyEndpoint(conn *Connector) error {
 			TLSConfig:         serverTLSConfig,
 			ConnectionMonitor: connMonitor,
 			CipherSuites:      cfg.CipherSuites,
+			IPMode:            process.Config.IPMode,
 			ServiceComponent:  teleport.ComponentWebProxy,
 			AWSConfigOptions: []awsconfig.OptionsFn{
 				awsconfig.WithOIDCIntegrationClient(conn.Client),
@@ -5811,6 +5813,7 @@ func (process *TeleportProcess) initProxyEndpoint(conn *Connector) error {
 		KubeDialAddr:        utils.DialAddrFromListenAddr(kubeDialAddr(cfg.Proxy, clusterNetworkConfig.GetProxyListenerMode())),
 		ReverseTunnelServer: tsrv,
 		FIPS:                process.Config.FIPS,
+		IPMode:              process.Config.IPMode,
 		Logger:              rcWatchLog,
 		LocalAuthAddresses:  utils.NetAddrsToStrings(process.Config.AuthServerAddresses()),
 		PROXYSigner:         proxySigner,
@@ -6777,6 +6780,7 @@ func (process *TeleportProcess) initApps() {
 			HostID:            conn.HostUUID(),
 			Emitter:           asyncEmitter,
 			ConnectionMonitor: connMonitor,
+			IPMode:            process.Config.IPMode,
 			ServiceComponent:  teleport.ComponentApp,
 			Logger:            logger,
 			MCPDemoServer:     process.Config.Apps.MCPDemoServer,
@@ -6829,6 +6833,7 @@ func (process *TeleportProcess) initApps() {
 				AuthMethods:              conn.ClientAuthMethods(),
 				Cluster:                  clusterName,
 				FIPS:                     process.Config.FIPS,
+				IPMode:                   process.Config.IPMode,
 				ConnectedProxyGetter:     proxyGetter,
 				StaleConnTimeoutDisabled: reversetunnel.IsAgentStaleConnTimeoutDisabledByEnv(),
 			})

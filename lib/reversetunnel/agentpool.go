@@ -131,6 +131,8 @@ type AgentPoolConfig struct {
 	Cluster string
 	// FIPS indicates if Teleport was started in FIPS mode.
 	FIPS bool
+	// IPMode controls IP family selection for outbound dialing.
+	IPMode string
 	// ProxiedServiceUpdater updates a proxied service with the proxies it is connected to.
 	ConnectedProxyGetter *ConnectedProxyGetter
 	// IsRemoteCluster indicates the agent pool is connecting to a remote cluster.
@@ -165,6 +167,13 @@ func (cfg *AgentPoolConfig) CheckAndSetDefaults() error {
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = clockwork.NewRealClock()
+	}
+	if cfg.IPMode == "" {
+		cfg.IPMode = defaults.IPModeAuto
+	}
+	if !defaults.IsValidIPMode(cfg.IPMode) {
+		return trace.BadParameter("invalid ip_mode %q, supported values are %q, %q, %q",
+			cfg.IPMode, defaults.IPModeAuto, defaults.IPModeIPv4, defaults.IPModeIPv6)
 	}
 	if cfg.ConnectedProxyGetter == nil {
 		cfg.ConnectedProxyGetter = NewConnectedProxyGetter()
@@ -474,7 +483,10 @@ func (p *AgentPool) newAgent(ctx context.Context, tracker *track.Tracker, lease 
 		p.logger.DebugContext(ctx, "Failed to update remote config", "error", err)
 	}
 
-	options := []proxy.DialerOptionFunc{proxy.WithInsecureSkipTLSVerify(lib.IsInsecureDevMode())}
+	options := []proxy.DialerOptionFunc{
+		proxy.WithInsecureSkipTLSVerify(lib.IsInsecureDevMode()),
+		proxy.WithIPMode(p.IPMode),
+	}
 	if p.runtimeConfig.useALPNRouting() {
 		options = append(options, proxy.WithALPNDialer(p.runtimeConfig.alpnDialerConfig(p.getClusterCAs)))
 	}

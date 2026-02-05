@@ -55,6 +55,7 @@ func startDatabaseImporter(ctx context.Context, cfg Config, database types.Datab
 		Auth:        cfg.Auth,
 		GCPClients:  cfg.GCPClients,
 		Log:         cfg.Log,
+		IPMode:      cfg.IPMode,
 	})
 	if err != nil {
 		return nil, trace.Wrap(err)

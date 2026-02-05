@@ -31,6 +31,7 @@ import (
 	"github.com/jackc/pgproto3/v2"
 	"github.com/stretchr/testify/require"
 
+	apidefaults "github.com/gravitational/teleport/api/defaults"
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/lib/auth"
 	"github.com/gravitational/teleport/lib/defaults"
@@ -494,7 +495,7 @@ func TestExtractMySQLVersion(t *testing.T) {
 
 	testCtx.createUserAndRole(ctx, t, "alice", "admin", []string{"root"}, []string{types.Wildcard})
 
-	version, err := mysql.FetchMySQLVersion(ctx, testCtx.server.proxiedDatabases["mysql"])
+	version, err := mysql.FetchMySQLVersion(ctx, testCtx.server.proxiedDatabases["mysql"], apidefaults.IPModeAuto)
 	require.NoError(t, err)
 	require.Equal(t, "8.0.25", version)
 }
