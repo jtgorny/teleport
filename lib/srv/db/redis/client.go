@@ -23,6 +23,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 
@@ -104,6 +105,7 @@ type clusterClient struct {
 // an error is returned.
 func newClient(ctx context.Context, connectionOptions *connection.Options, tlsConfig *tls.Config, credentialsProvider fetchCredentialsFunc) (redis.UniversalClient, error) {
 	connectionAddr := getHostPort(connectionOptions)
+	dialer := common.WithIPv4Fallback((&net.Dialer{}).DialContext)
 	// TODO(jakub): Investigate Redis Sentinel.
 	switch connectionOptions.Mode {
 	case connection.Standalone:
@@ -113,6 +115,7 @@ func newClient(ctx context.Context, connectionOptions *connection.Options, tlsCo
 			CredentialsProviderContext: credentialsProvider,
 			Protocol:                   protocolV2,
 			DisableIndentity:           true,
+			Dialer:                     dialer,
 		}), nil
 	case connection.Cluster:
 		client := &clusterClient{
@@ -122,6 +125,7 @@ func newClient(ctx context.Context, connectionOptions *connection.Options, tlsCo
 				CredentialsProviderContext: credentialsProvider,
 				Protocol:                   protocolV2,
 				DisableIndentity:           true,
+				Dialer:                     dialer,
 			}),
 		}
 		// Load cluster information.

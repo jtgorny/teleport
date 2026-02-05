@@ -406,5 +406,6 @@ func FetchMySQLVersion(ctx context.Context, database types.Database) (string, er
 		dialer = nd.DialContext
 	}
 
+	dialer = common.WithIPv4Fallback(dialer)
 	return protocol.FetchMySQLVersionInternal(ctx, dialer, database.GetURI())
 }
